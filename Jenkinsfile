@@ -17,6 +17,20 @@ pipeline {
                 bat "dotnet restore ${env.CSPROJ_FILE}"
             }
         }
+        stage('Lint') {
+            steps {
+                echo 'Статический анализ кода: StyleCop, SonarAnalyzer и анализаторы .NET...'
+                bat "dotnet build ${env.CSPROJ_FILE} --no-restore -c Release -p:TreatWarningsAsErrors=true -p:AnalysisMode=All"
+            }
+            post {
+                success {
+                    echo 'Quality gate пройден: замечаний статического анализа нет'
+                }
+                failure {
+                    echo 'Quality gate не пройден: найдены замечания статического анализа'
+                }
+            }
+        }
         stage('Build') {
             steps {
                 echo 'Сборка проекта в конфигурации Release...'
@@ -36,6 +50,7 @@ pipeline {
                 bat "echo Build ${env.BUILD_NUMBER} completed successfully > artifacts\\build.txt"
                 bat 'xcopy /Y /Q bin\\Release\\net8.0-windows\\*.exe artifacts\\ 2>nul || echo "EXE copied"'
                 archiveArtifacts artifacts: 'artifacts/**', allowEmptyArchive: true
+                archiveArtifacts artifacts: 'analysis_after.txt', allowEmptyArchive: true
             }
         }
     }

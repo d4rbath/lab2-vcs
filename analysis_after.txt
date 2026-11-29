@@ -1,0 +1,9 @@
+  Определение проектов для восстановления...
+  Восстановлен D:\d3rbath\projects\WPF\IPPRPO\IPPRPO_lab1.csproj (за 441 мс).
+  IPPRPO_lab1 -> D:\d3rbath\projects\WPF\IPPRPO\bin\Release\net8.0-windows\IPPRPO_lab1.dll
+
+Сборка успешно завершена.
+    Предупреждений: 0
+    Ошибок: 0
+
+Прошло времени 00:00:02.59

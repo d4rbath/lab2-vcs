@@ -1,0 +1,19 @@
+root = true
+
+[*.cs]
+# Имена сборки и пространств имён заданы вариантом лабораторной работы (IPPRPO_lab1),
+# переименование сломало бы ссылки в XAML и имя файла проекта.
+dotnet_diagnostic.CA1707.severity = none
+
+# Поле намеренно объявлено интерфейсом IReadOnlyCollection, чтобы список каналов
+# нельзя было изменить извне после создания сервиса.
+dotnet_diagnostic.CA1859.severity = none
+
+# Длина строки и отступы — как в исходном проекте.
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+
+[*.{xml,xaml,csproj}]
+indent_style = space
+indent_size = 2

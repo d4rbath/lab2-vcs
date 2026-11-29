@@ -3,4 +3,5 @@ obj/
 .vs/
 *.user
 *.log
+logs/
 notifications_history.json

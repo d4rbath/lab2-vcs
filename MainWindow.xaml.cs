@@ -1,169 +1,120 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Windows;
-using System.Xml.Linq;
+// <copyright file="MainWindow.xaml.cs" company="Baranavichy State University">
+// Copyright (c) Nikolayenko A. A. All rights reserved.
+// </copyright>
 
 namespace IPPRPO_lab1
 {
-    public class User
-    {
-        public string Name { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string Phone { get; set; } = string.Empty;
-        public string TelegramHandle { get; set; } = string.Empty;
-    }
+    using System;
+    using System.Collections.Generic;
+    using System.Windows;
+    using System.Windows.Controls;
+    using IPPRPO_lab1.Logging;
+    using IPPRPO_lab1.Models;
+    using IPPRPO_lab1.Notifications;
+    using Serilog;
 
-    public interface INotifier
-    {
-        void Send(User user, string message);
-    }
-
-
-    public class EmailNotifier : INotifier
-    {
-        private readonly string _smtpServer;
-        private readonly Action<string> _logger;
-
-        public EmailNotifier(string smtpServer, Action<string> logger)
-        {
-            _smtpServer = smtpServer;
-            _logger = logger;
-        }
-
-        public void Send(User user, string message)
-        {
-            _logger($"[EMAIL]  Отправка на {user.Email} (сервер {_smtpServer}): {message}");
-        }
-    }
-
-    public class SmsNotifier : INotifier
-    {
-        private readonly string _gateway;
-        private readonly Action<string> _logger;
-
-        public SmsNotifier(string gateway, Action<string> logger)
-        {
-            _gateway = gateway;
-            _logger = logger;
-        }
-
-        public void Send(User user, string message)
-        {
-            _logger($"[SMS]    Отправка на номер {user.Phone} через {_gateway}: {message}");
-        }
-    }
-
-    public class PushNotifier : INotifier
-    {
-        private readonly string _appKey;
-        private readonly Action<string> _logger;
-
-        public PushNotifier(string appKey, Action<string> logger)
-        {
-            _appKey = appKey;
-            _logger = logger;
-        }
-
-        public void Send(User user, string message)
-        {
-            _logger($"[PUSH]   Отправка пользователю {user.Name} (Key: {_appKey}): {message}");
-        }
-    }
-
-    public class TelegramNotifier : INotifier
-    {
-        private readonly string _botToken;
-        private readonly Action<string> _logger;
-
-        public TelegramNotifier(string botToken, Action<string> logger)
-        {
-            _botToken = botToken;
-            _logger = logger;
-        }
-
-        public void Send(User user, string message)
-        {
-            _logger($"[TELEGRAM] Отправка в {user.TelegramHandle} (BotToken: {_botToken}): {message}");
-        }
-    }
-
-
-    public class NotificationService
-    {
-        private readonly IEnumerable<INotifier> _notifiers;
-
-        public NotificationService(IEnumerable<INotifier> notifiers)
-        {
-            _notifiers = notifiers ?? throw new ArgumentNullException(nameof(notifiers));
-        }
-
-        public void NotifyAll(User user, string message)
-        {
-            foreach (var notifier in _notifiers)
-            {
-                notifier.Send(user, message);
-            }
-        }
-    }
-
-
+    /// <summary>
+    /// Главное окно системы отправки уведомлений.
+    /// </summary>
     public partial class MainWindow : Window
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MainWindow"/> class.
+        /// </summary>
         public MainWindow()
         {
-            InitializeComponent();
+            this.InitializeComponent();
+
+            LoggingSetup.UiSink.Writer = this.AppendLogLine;
+            Log.Debug("Главное окно загружено");
         }
 
+        /// <summary>
+        /// Выполняет рассылку по выбранным пользователем каналам.
+        /// </summary>
+        /// <param name="sender">Кнопка отправки.</param>
+        /// <param name="e">Параметры события.</param>
         private void BtnSend_Click(object sender, RoutedEventArgs e)
         {
-            var user = new User
+            try
             {
-                Name = TxtName.Text,
-                Email = TxtEmail.Text,
-                Phone = TxtPhone.Text,
-                TelegramHandle = TxtTelegram.Text
-            };
+                var user = new User
+                {
+                    Name = this.TxtName.Text,
+                    Email = this.TxtEmail.Text,
+                    Phone = this.TxtPhone.Text,
+                    TelegramHandle = this.TxtTelegram.Text,
+                };
 
-            string message = TxtMessage.Text;
+                var notifiers = this.CreateNotifiers();
+                var service = new NotificationService(notifiers, Log.Logger);
 
-            Action<string> logAction = (logMessage) =>
-            {
-                LstLog.Items.Add($"[{DateTime.Now:HH:mm:ss}] {logMessage}");
-            };
-
-            var activeNotifiers = new List<INotifier>();
-
-            if (ChkEmail.IsChecked == true)
-                activeNotifiers.Add(new EmailNotifier("smtp.mail.com", logAction));
-
-            if (ChkSms.IsChecked == true)
-                activeNotifiers.Add(new SmsNotifier("api.sms.by", logAction));
-
-            if (ChkPush.IsChecked == true)
-                activeNotifiers.Add(new PushNotifier("Firebase_Key_12345", logAction));
-
-            if (ChkTelegram.IsChecked == true)
-                activeNotifiers.Add(new TelegramNotifier("BOT_TOKEN_99887766", logAction));
-
-            if (activeNotifiers.Count == 0)
-            {
-                MessageBox.Show("Выберите хотя бы один канал отправки!", "Предупреждение", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                Log.Information("=== СТАРТ РАССЫЛКИ ДЛЯ {Name} ===", user.Name.ToUpperInvariant());
+                var sentCount = service.NotifyAll(user, this.TxtMessage.Text);
+                Log.Information(
+                    "=== РАССЫЛКА ЗАВЕРШЕНА: {Sent} из {Total} каналов ===",
+                    sentCount,
+                    service.ChannelCount);
             }
-
-            var notificationService = new NotificationService(activeNotifiers);
-
-            LstLog.Items.Add($"=== СТАРТ РАССЫЛКИ ДЛЯ {user.Name.ToUpper()} ===");
-            notificationService.NotifyAll(user, message);
-            LstLog.Items.Add("=== РАССЫЛКА УСПЕШНО ЗАВЕРШЕНА ===\n");
-
-            if (LstLog.Items.Count > 0)
-                LstLog.ScrollIntoView(LstLog.Items[LstLog.Items.Count - 1]);
+            catch (ArgumentException ex)
+            {
+                Log.Warning(ex, "Отправка отменена: некорректные входные данные");
+                MessageBox.Show(ex.Message, "Проверьте данные", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Log.Warning(ex, "Отправка отменена: не выбран канал");
+                MessageBox.Show(ex.Message, "Предупреждение", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
+        /// <summary>
+        /// Очищает журнал в окне приложения.
+        /// </summary>
+        /// <param name="sender">Кнопка очистки.</param>
+        /// <param name="e">Параметры события.</param>
         private void BtnClearLog_Click(object sender, RoutedEventArgs e)
         {
-            LstLog.Items.Clear();
+            this.LstLog.Items.Clear();
+        }
+
+        /// <summary>
+        /// Создаёт каналы, отмеченные пользователем в интерфейсе.
+        /// </summary>
+        /// <returns>Список выбранных каналов отправки.</returns>
+        private List<INotifier> CreateNotifiers()
+        {
+            var channels = new (CheckBox Toggle, Func<INotifier> Factory)[]
+            {
+                (this.ChkEmail, () => new EmailNotifier("smtp.mail.com", Log.Logger)),
+                (this.ChkSms, () => new SmsNotifier("api.sms.by", Log.Logger)),
+                (this.ChkPush, () => new PushNotifier("Firebase_Key_12345", Log.Logger)),
+                (this.ChkTelegram, () => new TelegramNotifier("BOT_TOKEN_99887766", Log.Logger)),
+            };
+
+            var notifiers = new List<INotifier>();
+            foreach (var channel in channels)
+            {
+                if (channel.Toggle.IsChecked == true)
+                {
+                    notifiers.Add(channel.Factory());
+                }
+            }
+
+            return notifiers;
+        }
+
+        /// <summary>
+        /// Добавляет строку журнала в окно и прокручивает список к концу.
+        /// </summary>
+        /// <param name="line">Готовая строка журнала.</param>
+        private void AppendLogLine(string line)
+        {
+            this.LstLog.Items.Add(line);
+            if (this.LstLog.Items.Count > 0)
+            {
+                this.LstLog.ScrollIntoView(this.LstLog.Items[this.LstLog.Items.Count - 1]);
+            }
         }
     }
 }
