@@ -16,7 +16,7 @@ namespace IPPRPO_lab1.Logging
     public static class LoggingSetup
     {
         private const string LogTemplate =
-            "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+            "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}";
 
         /// <summary>
         /// Gets приёмник, который дублирует журнал в окно приложения.
